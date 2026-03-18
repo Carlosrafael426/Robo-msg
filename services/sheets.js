@@ -1,7 +1,7 @@
 const { google } = require('googleapis');
 const path = require('path');
 
-const SHEET_NAME = 'Sellers';
+const SHEET_NAME = process.env.SHEET_NAME || 'Sellers';
 
 function createSheetsClient() {
   const keyFile = process.env.GOOGLE_APPLICATION_CREDENTIALS;
@@ -19,7 +19,7 @@ function createSheetsClient() {
 
 async function getPendingSellers(spreadsheetId) {
   const sheets = createSheetsClient();
-  const range = `${SHEET_NAME}!A2:G`;
+  const range = `${SHEET_NAME}!A2:H`;
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
     range,

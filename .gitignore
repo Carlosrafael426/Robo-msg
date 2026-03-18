@@ -1,4 +1,16 @@
+# Dependency folder
 node_modules/
+
+# Environment config
 .env
-whatsapp-session.json
+
+# Google service account key
 credentials.json
+
+# WhatsApp session storage (LocalAuth directory)
+whatsapp-session/
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Generated reports
+reports/

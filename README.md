@@ -42,9 +42,13 @@ Copy `.env.example` to `.env` and set:
 
 - `GOOGLE_SHEETS_SPREADSHEET_ID` – your Google Sheet ID (from the URL)
 - `GOOGLE_APPLICATION_CREDENTIALS` – path to the JSON key (default `./credentials.json`)
+- `SHEET_NAME` – name of the sheet/tab to use (default: `Sellers`)
 - `SESSION_FILE_PATH` – where WhatsApp session data is stored (directory, e.g. `./whatsapp-session`)
 - `MESSAGE_TEMPLATE` – your outgoing message template
 - `DRY_RUN` – set to `true` to log actions without sending messages (does not mark rows as SENT)
+- `MAX_RETRIES` – number of retry attempts for sending message failures (default: 3)
+- `RETRY_DELAY_MS` – milliseconds to wait between retries (default: 3000)
+- `DELAY_MIN` / `DELAY_MAX` – seconds between each send (randomized)
 
 ### 4) Configure the Spreadsheet
 
@@ -86,5 +90,6 @@ On first run, you will be asked to scan a QR code in the terminal.
 
 ## 🧰 Troubleshooting
 
-- If WhatsApp login fails, delete the `whatsapp-session.json` file and restart to re-scan the QR code.
+- If WhatsApp login fails, delete the session folder (default `./whatsapp-session/`) and restart to re-scan the QR code.
 - If Google Sheets access fails, confirm the sheet is shared with the service account email and the spreadsheet ID is correct.
+- If you see repeated failures, check the `reports/` folder for a generated CSV containing error details.

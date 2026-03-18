@@ -12,8 +12,9 @@ const DRY_RUN = String(process.env.DRY_RUN || '').toLowerCase() === 'true';
 const DELAY_MIN = parseInt(process.env.DELAY_MIN, 10) || 10;
 const DELAY_MAX = parseInt(process.env.DELAY_MAX, 10) || 20;
 const RETRY_DELAY_MS = parseInt(process.env.RETRY_DELAY_MS, 10) || 3000;
+const MAX_RETRIES = parseInt(process.env.MAX_RETRIES, 10) || 3;
 
-async function sendWithRetries(client, phone, message, attachment, maxAttempts = 3, retryDelayMs = RETRY_DELAY_MS) {
+async function sendWithRetries(client, phone, message, attachment, maxAttempts = MAX_RETRIES, retryDelayMs = RETRY_DELAY_MS) {
   let attempt = 0;
   while (attempt < maxAttempts) {
     attempt += 1;
@@ -42,8 +43,10 @@ async function main() {
   const client = await initWhatsApp(SESSION_FILE_PATH);
 
   const allRows = await getPendingSellers(SPREADSHEET_ID);
-  // Resume safely: do not reprocess already SENT rows.
+  // Resume safely: do not reprocess already SENT rows. Keep processing rows that were in-progress.
   const pending = allRows.filter((row) => row.status === 'PENDING' || row.status === 'IN_PROGRESS');
+
+  const errorRecords = [];
 
   if (!pending.length) {
     console.log('No pending rows found. Nothing to do.');
@@ -97,6 +100,15 @@ async function main() {
       continue;
     }
 
+    if (DRY_RUN) {
+      console.log('[DRY RUN] Would send to', phone);
+      console.log('[DRY RUN] Message:', message);
+      if (row.attachment) {
+        console.log('[DRY RUN] Attachment:', row.attachment);
+      }
+      continue; // do not update sheet in dry run
+    }
+
     // Mark the row as in-progress so that a crash/restart does not resend already-sent messages.
     await updateSellerRow(SPREADSHEET_ID, row.excelRow, {
       status: 'IN_PROGRESS',
@@ -105,38 +117,30 @@ async function main() {
       lastSent: new Date().toISOString(),
     });
 
-    if (DRY_RUN) {
-      console.log('[DRY RUN] Would send to', phone);
-      console.log('[DRY RUN] Message:', message);
-      if (row.attachment) {
-        console.log('[DRY RUN] Attachment:', row.attachment);
-      }
-    } else {
-      try {
-        console.log(`Sending message to ${phone}...`);
-        await sendWithRetries(client, phone, message, row.attachment);
-        console.log('Message sent successfully.');
-        await updateSellerRow(SPREADSHEET_ID, row.excelRow, {
-          status: 'SENT',
-          customMessage: row.customMessage,
-          notes: 'Message sent successfully',
-          lastSent: new Date().toISOString(),
-        });
-      } catch (error) {
-        console.error('Failed to send message:', error.message || error);
-        errorRecords.push({
-          sellerName: row.sellerName,
-          phone,
-          errorMessage: String(error.message || error),
-          timestamp: new Date().toISOString(),
-        });
-        await updateSellerRow(SPREADSHEET_ID, row.excelRow, {
-          status: 'ERROR',
-          customMessage: row.customMessage,
-          notes: String(error.message || error),
-          lastSent: new Date().toISOString(),
-        });
-      }
+    try {
+      console.log(`Sending message to ${phone}...`);
+      await sendWithRetries(client, phone, message, row.attachment, MAX_RETRIES, RETRY_DELAY_MS);
+      console.log('Message sent successfully.');
+      await updateSellerRow(SPREADSHEET_ID, row.excelRow, {
+        status: 'SENT',
+        customMessage: row.customMessage,
+        notes: 'Message sent successfully',
+        lastSent: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error('Failed to send message:', error.message || error);
+      errorRecords.push({
+        sellerName: row.sellerName,
+        phone,
+        errorMessage: String(error.message || error),
+        timestamp: new Date().toISOString(),
+      });
+      await updateSellerRow(SPREADSHEET_ID, row.excelRow, {
+        status: 'ERROR',
+        customMessage: row.customMessage,
+        notes: String(error.message || error),
+        lastSent: new Date().toISOString(),
+      });
     }
 
     const delayMs = randomDelayMs(DELAY_MIN, DELAY_MAX);
@@ -145,6 +149,16 @@ async function main() {
   }
 
   console.log('All pending rows processed.');
+
+  if (errorRecords.length) {
+    try {
+      const reportPath = await writeErrorCsv(errorRecords);
+      console.log(`Error report written to: ${reportPath}`);
+    } catch (err) {
+      console.error('Failed to write error CSV:', err);
+    }
+  }
+
   process.exit(0);
 }
 
