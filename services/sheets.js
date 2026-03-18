@@ -28,7 +28,10 @@ async function getPendingSellers(spreadsheetId) {
   const rows = response.data.values || [];
 
   return rows.map((row, index) => {
-    const [sellerName, phoneNumber, storeName, status, customMessage, , attachment] = row;
+    // Columns: A=Seller Name, B=Phone Number, C=Store Name, D=Status,
+    // E=Custom Message, F=Last Sent, G=Notes, H=Attachment (path or URL)
+    const [sellerName, phoneNumber, storeName, status, customMessage, lastSent, notes, attachment] = row;
+
     return {
       excelRow: index + 2,
       sellerName: sellerName || '',
@@ -36,6 +39,8 @@ async function getPendingSellers(spreadsheetId) {
       storeName: storeName || '',
       status: (status || '').toString().trim().toUpperCase(),
       customMessage: customMessage || '',
+      lastSent: lastSent || '',
+      notes: notes || '',
       attachment: attachment || '',
       rawRow: row,
     };

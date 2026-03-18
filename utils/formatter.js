@@ -22,10 +22,10 @@ function formatMessage(template, variables = {}) {
   });
 }
 
-function randomDelayMs(minSeconds = 10, maxSeconds = 20) {
-  const min = Math.max(0, Math.floor(minSeconds));
-  const max = Math.max(min, Math.floor(maxSeconds));
-  return randomInt(min * 1000, max * 1000 + 1);
+function randomDelayMs(minMs = 10000, maxMs = 20000) {
+  const min = Math.max(0, Math.floor(minMs));
+  const max = Math.max(min, Math.floor(maxMs));
+  return randomInt(min, max + 1);
 }
 
 function sleep(ms) {
